@@ -1,0 +1,135 @@
+{
+  "name": "機場接送_新預約LINE通知",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "airport-booking-created",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "0cf99b55-14d4-4c0f-8fbc-00b947d68c1d",
+      "name": "Webhook",
+      "webhookId": "284eac12-85d8-44b7-af82-28fb7100b11c",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id, transfer_type, passenger_name, pickup_at,\n       airport_name, pickup_location, dropoff_location,\n       passenger_count, luggage_count, flight_number, notes\nFROM bookings\nWHERE id = $1;",
+        "options": {
+          "queryReplacement": "={{ $json.body.booking_id }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        208,
+        0
+      ],
+      "id": "1e23880c-e096-4a9b-b621-6647170a4825",
+      "name": "查詢預約資料",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((item) => {\n  const booking = item.json;\n\n  const transferType = {\n    pickup: '接機',\n    dropoff: '送機',\n  }[booking.transfer_type] ?? '未識別';\n\n  const pickupTime = new Date(booking.pickup_at).toLocaleString('zh-TW', {\n    timeZone: 'Asia/Taipei',\n    hour12: false,\n  });\n\n  const message = [\n    '【機場接送新預約】',\n    `預約編號：${booking.id}`,\n    `接送類型：${transferType}`,\n    `乘客姓名：${booking.passenger_name}`,\n    `接送時間：${pickupTime}`,\n    `機場：${booking.airport_name}`,\n    `上車地點：${booking.pickup_location}`,\n    `下車地點：${booking.dropoff_location}`,\n    `乘車人數：${booking.passenger_count}`,\n    `行李件數：${booking.luggage_count}`,\n    `航班編號：${booking.flight_number || '未提供'}`,\n    `備註：${booking.notes || '無'}`,\n  ].join('\\n');\n\n  return { json: { message } };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "02a5978e-326f-4345-9ca6-9ea3c466272f",
+      "name": "整理預約通知訊息"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.line.me/v2/bot/message/push",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  \"to\": \"YOUR_LINE_USER_ID\",\n  \"messages\": [\n    {\n      \"type\": \"text\",\n      \"text\": $json.message\n    }\n  ]\n} }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        624,
+        0
+      ],
+      "id": "147bbdfc-d21d-4746-b3db-f25311f86808",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpBearerAuth": {
+          "name": "Bearer Auth account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "查詢預約資料",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "查詢預約資料": {
+      "main": [
+        [
+          {
+            "node": "整理預約通知訊息",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "整理預約通知訊息": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "f49367bf-f9c9-438f-99a7-81ef70599920",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "cd8b92f290c0788ec6fefe021e099b4154913d5edff4bf3922d4dc4cb66ff9fa"
+  },
+  "id": "iEVabFkfiXDidWEY",
+  "tags": []
+}
