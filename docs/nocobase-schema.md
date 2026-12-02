@@ -65,6 +65,7 @@
 {
   "booking_id": "{{$context.data.id}}"
 }
+```
 
 ## 管理員後台
 
